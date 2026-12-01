@@ -17,6 +17,9 @@ from pathlib import Path
 import pandas as pd
 
 TARGET = "Churn"
+# Every split has a customerID column. The loaders make it the index, so it labels
+# rows in results but is never a column, and so never a feature TabPFN is fit on.
+ID = "customerID"
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 
@@ -44,17 +47,17 @@ def strip_quotes(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_history(clean: bool = True) -> pd.DataFrame:
-    df = pd.read_csv(DATA_DIR / "telco_churn_history.csv")
+    df = pd.read_csv(DATA_DIR / "telco_churn_history.csv", index_col=ID)
     return _clean(df) if clean else df
 
 
 def load_current(clean: bool = True) -> pd.DataFrame:
-    df = pd.read_csv(DATA_DIR / "telco_churn_current.csv")
+    df = pd.read_csv(DATA_DIR / "telco_churn_current.csv", index_col=ID)
     return _clean(df) if clean else df
 
 
 def load_test(clean: bool = True) -> pd.DataFrame:
-    df = pd.read_csv(DATA_DIR / "telco_churn_test.csv")
+    df = pd.read_csv(DATA_DIR / "telco_churn_test.csv", index_col=ID)
     return _clean(df) if clean else df
 
 

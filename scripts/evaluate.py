@@ -27,8 +27,12 @@ def main() -> None:
     args = ap.parse_args()
 
     scores = pd.read_csv(args.scores)
-    truth = pd.read_csv(args.labeled)[args.target]
+    labeled = pd.read_csv(args.labeled)
+    truth = labeled[args.target]
     assert len(scores) == len(truth), "row counts differ — were the same rows scored?"
+    shared_ids = [c for c in ("customerID", "id", "ID") if c in scores.columns and c in labeled.columns]
+    for c in shared_ids:  # same row order is the contract; check it when there's an ID to check with
+        assert scores[c].astype(str).equals(labeled[c].astype(str)), f"{c} order differs between files"
 
     if args.regression:
         print(json.dumps({"metric": "r2", "value": round(float(r2_score(truth, scores["prediction"])), 4), "n": len(truth)}))

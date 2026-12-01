@@ -20,13 +20,15 @@ API (`scripts/tabpfn_predict.py`, wrapped by the `tabpfn-handoff` skill).
   exactly as in `data/` (`telco_churn`).
 - Headliner dataset: telco churn, target `Churn`, ~26.5% positive. Known trap:
   `TotalCharges` is read as text because new customers have a blank — pass
-  `--numeric TotalCharges`.
+  `--numeric TotalCharges`. Every split has a `customerID` column: pass
+  `--drop customerID` (it is never a feature) and name customers by it in answers.
 - Fit and predict are separately authorised: "fit a model" ends after the handoff
   runs and you report it's ready. Don't list predictions nobody asked for.
 - Default deliverable is the chat answer plus a 2-line trace (what you cleaned, what
   you delegated, wall-clock). Write report files only when asked.
-- Two handoff paths, same model: `scripts/tabpfn_predict.py` (default) or the
+- Two handoff paths, both TabPFN: `scripts/tabpfn_predict.py` (default) or the
   `tabpfn` MCP server from `.mcp.json` when its tools are available in the session.
   The skill covers both. Never mix them for one task.
-- Call it "TabPFN" — the API picks the model version.
+- The script and `agent/` run TabPFN-4 (`model_path="v4_default"`, override with
+  `TABPFN_MODEL`). The hosted MCP server picks its own version. Call it "TabPFN".
 - Never download local TabPFN weights; the hosted API is the point of this workshop.

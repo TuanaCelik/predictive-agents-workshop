@@ -106,10 +106,16 @@ def _route_with_claude(question: str) -> Route:
 def route(question: str, router: str = "auto") -> Route:
     """Classify ``question`` as prediction / lookup / other.
 
-    router: "jev", "claude", or "auto" (Jev if TYPESAFE_API_KEY is set).
+    router: "jev", "claude", or "auto" (Jev if TYPESAFE_API_KEY is set, falling
+    back to Claude if the Jev call fails).
     """
     if router == "auto":
-        router = "jev" if os.environ.get("TYPESAFE_API_KEY") else "claude"
+        if os.environ.get("TYPESAFE_API_KEY"):
+            try:
+                return _route_with_jev(question)
+            except Exception as e:  # Jev unreachable (e.g. venue wifi): don't stall the agent
+                print(f"[router] Jev unavailable ({type(e).__name__}), routing with Claude")
+        router = "claude"
     if router == "jev":
         return _route_with_jev(question)
     if router == "claude":

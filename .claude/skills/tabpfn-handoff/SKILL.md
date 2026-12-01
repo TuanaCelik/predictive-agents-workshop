@@ -50,13 +50,16 @@ leaky — TabPFN does its own preprocessing:
 - text columns that are really numbers → pass them with `--numeric COL`
   (telco: `TotalCharges` has blanks for brand-new customers and is read as text)
 - ID columns, post-outcome columns, anything unknown at prediction time → `--drop COL`
+  (telco: `customerID` — drop it at fit, but keep it in `scores.csv` and report
+  customers by it)
 - missing values: leave them; TabPFN handles them. Say how many there are if it matters.
 
 ## 4. Hand off
 
 Two ways to reach TabPFN. Use **4a** unless the `tabpfn` MCP tools
 (`prepare_train_set_upload`, `fit`, `predict`, …) are available in this session — then
-use **4b**, which makes the handoff visible as tool calls. Same model either way.
+use **4b**, which makes the handoff visible as tool calls. TabPFN either way: the script
+runs TabPFN-4, the MCP server uses its own default version.
 
 ### 4a. Via the script (default)
 

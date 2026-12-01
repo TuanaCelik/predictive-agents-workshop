@@ -9,24 +9,37 @@
 
 from __future__ import annotations
 
+import csv
 import io
+import os
 import time
 from contextlib import redirect_stdout
 
 import numpy as np
 import pandas as pd
 
-from .data import TARGET, load_current, load_history, split_xy, strip_quotes
+from .data import ID, TARGET, load_current, load_history, split_xy, strip_quotes
+
+# TabPFN-4 on the Prior Labs API. TABPFN_MODEL=v3.5_default (or auto) to compare.
+TABPFN_MODEL = os.environ.get("TABPFN_MODEL", "v4_default")
 
 
 class ChurnModel:
-    """A TabPFN classifier fit on the telco history split, lazily and once."""
+    """A TabPFN classifier fit on the telco history split, lazily and once.
 
-    def __init__(self) -> None:
+    Pass ``model=`` a TabPFNClassifier you already fit on the history split (as
+    notebook 03 does) and the tools use it as-is, with no second fit.
+    """
+
+    def __init__(self, model=None) -> None:
         self._model = None
         self.feature_columns: list[str] | None = None
         self.classes_: list[str] | None = None
         self.fit_seconds: float | None = None
+        if model is not None:
+            self._model = model
+            self.feature_columns = list(split_xy(load_history())[0].columns)
+            self.classes_ = [str(c) for c in model.classes_]
 
     def fit(self) -> "ChurnModel":
         from tabpfn_client import TabPFNClassifier
@@ -34,10 +47,11 @@ class ChurnModel:
         X, y = split_xy(load_history())
         self.feature_columns = list(X.columns)
         t0 = time.perf_counter()
-        self._model = TabPFNClassifier()
-        self._model.fit(X, y)
+        model = TabPFNClassifier(model_path=TABPFN_MODEL)
+        model.fit(X, y)  # only keep it once the fit succeeded, so a failed call can be retried
+        self._model = model
         self.fit_seconds = time.perf_counter() - t0
-        self.classes_ = [str(c) for c in self._model.classes_]
+        self.classes_ = [str(c) for c in model.classes_]
         return self
 
     @property
@@ -48,8 +62,7 @@ class ChurnModel:
         """Make pasted rows look like the training features."""
         assert self.feature_columns is not None
         rows = strip_quotes(rows.copy())
-        if TARGET in rows.columns:
-            rows = rows.drop(columns=[TARGET])
+        rows = rows.drop(columns=[c for c in (TARGET, ID) if c in rows.columns])  # never features
         if "TotalCharges" in rows.columns:
             rows["TotalCharges"] = pd.to_numeric(rows["TotalCharges"], errors="coerce")
         missing = [c for c in self.feature_columns if c not in rows.columns]
@@ -80,28 +93,34 @@ class ChurnModel:
         return {
             "n_scored": int(len(out)),
             "share_above_50pct": round(float((p > 0.5).mean()), 3),
-            "top_customers": out[cols].head(top_n).reset_index().rename(columns={"index": "row"}).to_dict("records"),
+            "top_customers": out[cols].head(top_n).reset_index().to_dict("records"),  # keyed by customerID
             "seconds": round(secs, 1),
             "note": "p_churn is TabPFN's calibrated probability that the customer churns. Base rate in history is 26.5%.",
         }
 
     def score_rows(self, rows_csv: str) -> dict:
-        """Score rows pasted as CSV (with or without a header)."""
+        """Score rows pasted as CSV (with or without a header, with or without a customerID)."""
         from .data import DATA_DIR
 
-        header = pd.read_csv(DATA_DIR / "telco_churn_current.csv", nrows=0).columns
+        header = list(pd.read_csv(DATA_DIR / "telco_churn_current.csv", nrows=0).columns)
         first = rows_csv.strip().splitlines()[0]
         has_header = first.split(",")[0].strip().strip("'\"") in header
+        if not has_header:  # a bare row may or may not start with its customerID
+            n_fields = len(next(csv.reader([first], quotechar="'")))
+            names = header if n_fields == len(header) else [c for c in header if c != ID]
         rows = pd.read_csv(
             io.StringIO(rows_csv.strip()),
             header=0 if has_header else None,
-            names=None if has_header else list(header),
+            names=None if has_header else names,
             quotechar="'",  # the dataset quotes multi-word values with single quotes
         )
+        key = ID if ID in rows.columns else "row"
+        if key == ID:
+            rows = rows.set_index(ID)
         p = self.predict_proba(rows)
         return {
             "predictions": [
-                {"row": int(i), "p_churn": round(float(v), 3), "label": "Yes" if v >= 0.5 else "No"}
+                {key: i if key == ID else int(i), "p_churn": round(float(v), 3), "label": "Yes" if v >= 0.5 else "No"}
                 for i, v in p.items()
             ],
             "note": "p_churn is TabPFN's probability of churn; label uses a 0.5 cut-off.",

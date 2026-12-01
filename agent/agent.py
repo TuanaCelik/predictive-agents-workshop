@@ -20,7 +20,8 @@ from .router import Route, route
 from .tools import ChurnModel, run_lookup
 
 SYSTEM = """You are an analytics assistant for a telecom company. You have a table of
-customers (plan details, tenure, charges) and whether each one churned.
+customers (plan details, tenure, charges) and whether each one churned. Each
+customer has a customerID; refer to customers by it, never by row number.
 
 Rules:
 - You are the analyst, not the model. For anything that needs a prediction you
@@ -62,8 +63,8 @@ LOOKUP_TOOLS = [
         "name": "run_pandas",
         "description": (
             "Run a short pandas snippet against the customer history. A DataFrame "
-            "`df` (5,634 labeled customers, column `Churn` is 'Yes'/'No') and `pd` "
-            "are in scope. print() what you want to see."
+            "`df` (5,634 labeled customers, indexed by `customerID`, column `Churn` "
+            "is 'Yes'/'No') and `pd` are in scope. print() what you want to see."
         ),
         "input_schema": {
             "type": "object",

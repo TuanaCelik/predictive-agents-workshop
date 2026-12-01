@@ -9,7 +9,7 @@ Usage:
   python scripts/tabpfn_predict.py \
       --history data/telco_churn_history.csv --target Churn \
       --score data/telco_churn_current.csv \
-      --numeric TotalCharges \
+      --numeric TotalCharges --drop customerID \
       --out reports/telco_churn/scores.csv
 
   Add --regression for a numeric target. --drop COL to leave columns out
@@ -17,6 +17,9 @@ Usage:
 
 Prints a JSON summary to stdout; writes the scored rows (features + prediction)
 to --out. Needs TABPFN_TOKEN in the environment (see README).
+
+Runs TabPFN-4 (`v4_default`). Set TABPFN_MODEL to use another version, e.g.
+`v3.5_default`, or `auto` to let the API pick.
 """
 
 from __future__ import annotations
@@ -73,7 +76,8 @@ def main() -> None:
     from tabpfn_client import TabPFNClassifier, TabPFNRegressor
 
     t0 = time.perf_counter()
-    model = TabPFNRegressor() if args.regression else TabPFNClassifier()
+    model_path = os.environ.get("TABPFN_MODEL", "v4_default")  # TabPFN-4
+    model = TabPFNRegressor(model_path=model_path) if args.regression else TabPFNClassifier(model_path=model_path)
     model.fit(X, y)
     fit_s = time.perf_counter() - t0
 
@@ -81,6 +85,7 @@ def main() -> None:
     out = score.copy()
     summary: dict = {
         "task": "regression" if args.regression else "classification",
+        "model": model_path,
         "target": args.target,
         "fit_rows": int(len(X)),
         "scored_rows": int(len(X_score)),
